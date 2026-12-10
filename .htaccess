@@ -1,0 +1,9 @@
+# Matikan cache browser untuk dashboard hydroponik.
+# Tanpa header ini Apache hanya mengirim ETag/Last-Modified, sehingga browser
+# bisa menahan index.html versi lama (heuristic caching) sambil app.js sudah
+# versi baru — memicu "Cannot set properties of null" saat editor dibuka.
+<IfModule mod_headers.c>
+    Header set Cache-Control "no-store, no-cache, must-revalidate, max-age=0"
+    Header set Pragma "no-cache"
+    Header set Expires "0"
+</IfModule>

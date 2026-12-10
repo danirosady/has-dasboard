@@ -27,65 +27,122 @@
           <span id="conn-label">DISCONNECTED</span>
         </span>
         <span class="status-pill sim-pill" id="sim-pill" hidden>SIMULATION MODE</span>
-        <button class="icon-btn" id="btn-broker-settings" type="button" title="Pengaturan Broker" aria-label="Pengaturan Broker">
+        <button class="icon-btn" id="btn-broker-settings" type="button" title="Pengaturan" aria-label="Pengaturan">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="12" r="3.2" />
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
           </svg>
         </button>
       </div>
+
+      <!-- ══ Baris status firmware: badge + alarm/warning marquee + clear alarm ══ -->
+      <div class="device-bar">
+        <span class="fw-badge" id="fw-status-badge" data-severity="unknown" title="Status firmware">UNKNOWN</span>
+
+        <div class="fw-messages">
+          <div class="fw-msg fw-msg-crit" id="fw-alarm-row" hidden>
+            <div class="marquee" id="fw-alarm-marquee">
+              <div class="marquee-track" id="fw-alarm-text"></div>
+            </div>
+          </div>
+          <div class="fw-msg fw-msg-warn" id="fw-warning-row" hidden>
+            <div class="marquee" id="fw-warning-marquee">
+              <div class="marquee-track" id="fw-warning-text"></div>
+            </div>
+          </div>
+          <div class="fw-msg fw-msg-ok" id="fw-ok-row" hidden>
+            <div class="marquee"><div class="marquee-track">Sistem berjalan normal — tidak ada alarm aktif.</div></div>
+          </div>
+        </div>
+
+        <button class="btn btn-danger fw-clear-btn" id="btn-clear-alarm" type="button"
+                title="Kirim cmd/alarm_clear ke ESP32 (menghapus alarm terkunci)">
+          Clear Alarm
+        </button>
+      </div>
     </header>
 
-    <!-- ══ Broker modal (dibuka dari tombol pengaturan di header) ══ -->
+    <!-- ══ Modal pengaturan (broker, mode demo, export/import, layout) ══ -->
     <div class="modal broker-modal" id="broker-modal" hidden>
       <div class="modal-backdrop" id="broker-backdrop"></div>
       <div class="modal-card broker-card" role="dialog" aria-modal="true" aria-labelledby="broker-heading">
-        <h2 id="broker-heading">Broker Connection</h2>
+        <h2 id="broker-heading">Pengaturan</h2>
 
-        <div class="broker-body" id="broker-body">
-          <div class="field">
-            <label for="b-preset">Preset Broker</label>
-            <select id="b-preset">
-              <option value="local">Mosquitto Lokal (localhost:9001)</option>
-              <option value="emqx">EMQX Publik (broker.emqx.io:8083)</option>
-              <option value="custom">Kustom</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="b-host">Host</label>
-            <input id="b-host" type="text" placeholder="localhost" autocomplete="off" />
-          </div>
-          <div class="field">
-            <label for="b-port">WS Port</label>
-            <input id="b-port" type="number" min="1" max="65535" placeholder="9001" />
-          </div>
-          <div class="field">
-            <label for="b-path">Path</label>
-            <input id="b-path" type="text" placeholder="/mqtt" />
-          </div>
-          <div class="field">
-            <label for="b-clientid">Client ID</label>
-            <input id="b-clientid" type="text" placeholder="auto" autocomplete="off" />
-          </div>
-          <div class="field">
-            <label for="b-username">Username</label>
-            <input id="b-username" type="text" placeholder="optional" autocomplete="off" />
-          </div>
-          <div class="field">
-            <label for="b-password">Password</label>
-            <input id="b-password" type="password" placeholder="optional" autocomplete="off" />
-          </div>
-          <label class="check">
-            <input id="b-secure" type="checkbox" />
-            <span>Use TLS (wss://)</span>
-          </label>
+        <section class="form-section">
+          <p class="form-title">Koneksi Broker</p>
+          <div class="broker-body" id="broker-body">
+            <div class="field">
+              <label for="b-preset">Preset Broker</label>
+              <select id="b-preset">
+                <option value="firmware">Broker Firmware (broker.avisha.id:8084/mqtt, TLS)</option>
+                <option value="local">Mosquitto Lokal (localhost:9001)</option>
+                <option value="emqx">EMQX Publik (broker.emqx.io:8083)</option>
+                <option value="custom">Kustom</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="b-host">Host</label>
+              <input id="b-host" type="text" placeholder="broker.avisha.id" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="b-port">WS Port</label>
+              <input id="b-port" type="number" min="1" max="65535" placeholder="8083" />
+            </div>
+            <div class="field">
+              <label for="b-path">Path</label>
+              <input id="b-path" type="text" placeholder="/mqtt" />
+            </div>
+            <div class="field">
+              <label for="b-clientid">Client ID</label>
+              <input id="b-clientid" type="text" placeholder="auto" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="b-username">Username</label>
+              <input id="b-username" type="text" placeholder="optional" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="b-password">Password</label>
+              <input id="b-password" type="password" placeholder="optional" autocomplete="off" />
+            </div>
+            <label class="check">
+              <input id="b-secure" type="checkbox" />
+              <span>Use TLS (wss://)</span>
+            </label>
 
-          <div class="broker-actions">
-            <button class="btn btn-primary" id="b-connect" type="button">Connect</button>
-            <button class="btn" id="b-disconnect" type="button" disabled>Disconnect</button>
+            <div class="broker-actions">
+              <button class="btn btn-primary" id="b-connect" type="button">Connect</button>
+              <button class="btn" id="b-disconnect" type="button" disabled>Disconnect</button>
+            </div>
+            <p class="broker-hint" id="b-hint"></p>
           </div>
-          <p class="broker-hint" id="b-hint"></p>
-        </div>
+        </section>
+
+        <section class="settings-section">
+          <p class="form-title">Mode Demo</p>
+          <div class="settings-row">
+            <label class="switch" title="Tanpa broker: data simulasi hydroponik">
+              <input id="sim-toggle" type="checkbox" />
+              <span class="switch-track"><span class="switch-thumb"></span></span>
+              <span class="switch-label">Mode Demo</span>
+            </label>
+            <small class="settings-desc">Data simulasi hydroponik dikirim tiap 2 detik — broker tidak diperlukan.</small>
+          </div>
+        </section>
+
+        <section class="settings-section">
+          <p class="form-title">Konfigurasi Dashboard</p>
+          <div class="settings-actions">
+            <button class="btn" id="btn-export" type="button">Export</button>
+            <button class="btn" id="btn-import" type="button">Import</button>
+            <button class="btn btn-danger" id="btn-reset-layout" type="button">Layout Default</button>
+          </div>
+          <input type="file" id="file-import" accept="application/json,.json" hidden />
+          <small class="settings-desc">
+            Export menyimpan widget, grup, dan pengaturan broker ke file JSON.
+            Import memuat konfigurasi dari file JSON hasil export.
+            Layout Default mengembalikan widget &amp; grup ke konfigurasi awal.
+          </small>
+        </section>
 
         <div class="modal-actions">
           <span class="spacer"></span>
@@ -100,20 +157,11 @@
         <button class="btn btn-primary" id="btn-add" type="button">
           <span class="ico">+</span> Tambah Widget
         </button>
-        <button class="btn" id="btn-reset-layout" type="button">Layout Default</button>
         <button class="btn" id="btn-add-group" type="button">
           <span class="ico">+</span> Grup
         </button>
       </div>
       <div class="toolbar-group">
-        <label class="switch" title="Tanpa broker: data simulasi hydroponik">
-          <input id="sim-toggle" type="checkbox" />
-          <span class="switch-track"><span class="switch-thumb"></span></span>
-          <span class="switch-label">Mode Demo</span>
-        </label>
-        <button class="btn" id="btn-export" type="button">Export</button>
-        <button class="btn" id="btn-import" type="button">Import</button>
-        <input type="file" id="file-import" accept="application/json,.json" hidden />
         <button class="btn" id="log-toggle" type="button">Log <span class="badge" id="log-count">0</span></button>
       </div>
     </div>
@@ -122,7 +170,7 @@
     <main class="widget-groups" id="widget-groups"></main>
 
     <p class="empty-hint" id="empty-hint" hidden>
-      Belum ada widget. Tekan <strong>Tambah Widget</strong> atau aktifkan <strong>Mode Demo</strong>.
+      Belum ada widget. Tekan <strong>Tambah Widget</strong> atau aktifkan <strong>Mode Demo</strong> lewat tombol <strong>Pengaturan</strong> (ikon gerigi di kanan atas).
     </p>
 
     <!-- ══ Log drawer ═══════════════════════════════════════════ -->
@@ -156,6 +204,7 @@
                   <option value="button">Button (Kontrol)</option>
                   <option value="switch">Switch (On/Off)</option>
                   <option value="water">Water Level (Tangki)</option>
+                  <option value="system">Status Sistem (Multi-baris)</option>
                 </select>
               </div>
               <div class="field">
@@ -182,21 +231,20 @@
                 <input id="w-topic" type="text" placeholder="hydro/telemetry" />
                 <small>Boleh wildcard: <code>hydro/#</code>, <code>hydro/+/telemetry</code></small>
               </div>
-              <div class="field span-2">
-                <label class="check">
-                  <input id="w-group-topic" type="checkbox" />
-                  <span>Terikat ke main topic grup</span>
-                </label>
-                <div class="field" id="w-subtopic-block" hidden>
-                  <label for="w-subtopic">Sub Topic</label>
-                  <input id="w-subtopic" type="text" placeholder="telemetry" />
-                  <small id="w-main-topic-hint">Main topic grup: —</small>
-                </div>
+              <div class="field span-2" id="w-subtopic-block" hidden>
+                <label for="w-subtopic">Sub Topic</label>
+                <input id="w-subtopic" type="text" placeholder="telemetry" />
+                <small id="w-main-topic-hint">Main topic grup: —</small>
               </div>
               <div class="field">
                 <label for="w-path">JSON Path</label>
                 <input id="w-path" type="text" placeholder="temperature" />
                 <small>Kosongkan untuk payload mentah.</small>
+              </div>
+              <div class="field" id="w-originpath-block" hidden>
+                <label for="w-originpath">Path Asal Instruksi (opsional)</label>
+                <input id="w-originpath" type="text" placeholder="pumpOrigin.pumpPhUp" />
+                <small>Path ke objek asal instruksi pompa (AUTO / MANUAL / SAFETY).</small>
               </div>
             </div>
             <small class="form-note" id="w-data-note" hidden>
@@ -244,7 +292,45 @@
                   <span>Aktifkan zona</span>
                 </label>
               </legend>
+              <div class="zone-slider" id="w-zone-slider" hidden>
+                <div class="zone-scale">
+                  <span id="w-zone-min-label">0</span>
+                  <span class="zone-legend">
+                    <span class="zone-chip" data-chip="ok"></span>Normal
+                    <span class="zone-chip" data-chip="warn"></span>Warn
+                    <span class="zone-chip" data-chip="crit"></span>Crit
+                  </span>
+                  <span id="w-zone-max-label">100</span>
+                </div>
+                <div class="zone-track" id="w-zone-track">
+                  <div class="zone-band" id="w-zb-warnlow" data-color="warn"></div>
+                  <div class="zone-band" id="w-zb-critlow" data-color="crit"></div>
+                  <div class="zone-band" id="w-zb-warn" data-color="warn"></div>
+                  <div class="zone-band" id="w-zb-crit" data-color="crit"></div>
+                  <div class="zone-ticks" id="w-zone-ticks"></div>
+                  <div class="zone-handle" id="w-zh-critlow" data-bound="critLow" data-color="crit" title="Crit ≤ — tarik untuk mengubah">
+                    <span class="zone-tag"></span>
+                  </div>
+                  <div class="zone-handle" id="w-zh-warnlow" data-bound="warnLow" data-color="warn" title="Warn ≤ — tarik untuk mengubah">
+                    <span class="zone-tag"></span>
+                  </div>
+                  <div class="zone-handle" id="w-zh-warn" data-bound="warn" data-color="warn" title="Warn ≥ — tarik untuk mengubah">
+                    <span class="zone-tag"></span>
+                  </div>
+                  <div class="zone-handle" id="w-zh-crit" data-bound="crit" data-color="crit" title="Crit ≥ — tarik untuk mengubah">
+                    <span class="zone-tag"></span>
+                  </div>
+                </div>
+              </div>
               <div class="form-grid cols-4">
+                <div class="field">
+                  <label for="w-critlow">Crit ≤</label>
+                  <input id="w-critlow" type="number" step="any" disabled />
+                </div>
+                <div class="field">
+                  <label for="w-warnlow">Warn ≤</label>
+                  <input id="w-warnlow" type="number" step="any" disabled />
+                </div>
                 <div class="field">
                   <label for="w-warn">Warn ≥</label>
                   <input id="w-warn" type="number" step="any" disabled />
@@ -252,14 +338,6 @@
                 <div class="field">
                   <label for="w-crit">Crit ≥</label>
                   <input id="w-crit" type="number" step="any" disabled />
-                </div>
-                <div class="field">
-                  <label for="w-warnlow">Warn ≤</label>
-                  <input id="w-warnlow" type="number" step="any" disabled />
-                </div>
-                <div class="field">
-                  <label for="w-critlow">Crit ≤</label>
-                  <input id="w-critlow" type="number" step="any" disabled />
                 </div>
               </div>
               <small class="zone-hint">Batas atas (≥) dan batas bawah (≤) berdiri sendiri: isi satu pasangan saja, atau kosongkan keduanya.</small>
@@ -329,6 +407,10 @@
         <div class="field" id="dlg-input-block" hidden>
           <label for="dlg-input" id="dlg-input-label">Nilai</label>
           <input id="dlg-input" type="text" autocomplete="off" />
+        </div>
+        <div class="field" id="dlg-input2-block" hidden>
+          <label for="dlg-input2" id="dlg-input2-label">Nilai</label>
+          <input id="dlg-input2" type="text" autocomplete="off" />
         </div>
         <p class="form-error" id="dlg-error" hidden></p>
         <div class="modal-actions">

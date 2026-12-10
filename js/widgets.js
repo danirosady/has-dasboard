@@ -44,6 +44,37 @@ window.Widgets = (function () {
     return widget.color;
   }
 
+  /* Tingkat keparahan satu widget untuk lampu status grup:
+     "crit" (merah/alarm), "warn" (kuning/warning), "ok" (hijau/normal),
+     atau "unknown" (belum ada data — tidak menyalakan lampu apa pun).
+     Widget kontrol (button/switch) tidak punya zona alarm — warnanya
+     hanya status data, bukan warna aksen.
+
+     Widget "officialStatus" (field `status` dari payload firmware)
+     mengikuti NORMAL / WARNING / ALARM apa adanya — zona numerik
+     tidak boleh menimpa status resmi perangkat. */
+  function severityFor(widget) {
+    const state = widget.state || "no-data";
+    if (state === "error") return "crit";
+    if (state === "stale") return "warn";
+    if (state !== "ok") return "unknown";
+    if (widget.type === "button" || widget.type === "switch") return "ok";
+    /* Widget system consolidated tidak punya zona numerik — severity-nya
+       berasal dari status resmi firmware (diurus di app.js). */
+    if (widget.type === "system") return "unknown";
+
+    if (widget.officialStatus) {
+      const map = window.AppConfig.FIRMWARE_STATUS_SEVERITY || {};
+      const key = String(widget.lastValue || "").trim().toUpperCase();
+      return map[key] || "unknown";
+    }
+
+    const numeric = isNumeric(widget.lastValue) ? Number(widget.lastValue) : null;
+    if (numeric === null) return widget.zones ? "unknown" : "ok";
+    const color = zoneColor(widget, numeric);
+    return color === "#F87171" ? "crit" : color === "#FBBF24" ? "warn" : "ok";
+  }
+
   /* ── Format & ekstraksi nilai ─────────────────────────────── */
 
   function formatValue(value, decimals) {
@@ -264,6 +295,14 @@ window.Widgets = (function () {
             </button>
             <div class="w-switch-caption"></div>
             <div class="w-switch-state off">—</div>
+            <div class="w-switch-reason"></div>
+          </div></div>`;
+      case "system":
+        return `<div class="widget-body"><div class="system-info">
+            <div class="system-row" data-row="uptime"><span>Uptime</span><strong>--</strong></div>
+            <div class="system-row" data-row="rssi"><span>Sinyal WiFi</span><strong>--</strong></div>
+            <div class="system-row" data-row="conn"><span>Koneksi</span><strong>--</strong></div>
+            <div class="system-row" data-row="ssid"><span>SSID</span><strong>--</strong></div>
           </div></div>`;
       default:
         return `<div class="widget-body"></div>`;
@@ -290,10 +329,6 @@ window.Widgets = (function () {
       </header>
       ${bodyHTML(widget)}
       <footer class="widget-meta">
-        <span class="m-topic" title="Topic">${escapeHTML(widget.topic || "—")}</span>
-        ${widget.type === "button" || widget.type === "switch"
-          ? `<span class="m-pubtopic" title="Topic publish">${escapeHTML(widget.pubTopic || "—")}</span>`
-          : ""}
         <span class="m-path" title="JSON path">${escapeHTML(widget.path || "payload")}</span>
         <span class="m-seen">—</span>
       </footer>
@@ -362,6 +397,64 @@ window.Widgets = (function () {
     if (widget.type === "button") updateButton(el, widget);
     if (widget.type === "switch") updateSwitch(el, widget);
     if (widget.type === "water") updateWater(el, widget);
+    if (widget.type === "system") updateSystem(el, widget);
+  }
+
+  /* ── Widget system (multi-baris) ──────────────────────────── */
+
+  /* Data consolidated diambil dari dua topik: payload `status`
+     (uptime, rssi, ssid) dan topik `availability` (koneksi perangkat).
+     Nilai disimpan di widget.systemData oleh app.js. */
+  function formatUptime(seconds) {
+    const s = Number(seconds);
+    if (!Number.isFinite(s) || s < 0) return "--";
+    const total = Math.floor(s);
+    const days = Math.floor(total / 86400);
+    const hours = Math.floor((total % 86400) / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const secs = total % 60;
+    const pad = (n) => String(n).padStart(2, "0");
+    const hms = pad(hours) + ":" + pad(minutes) + ":" + pad(secs);
+    return days > 0 ? days + "h " + hms : hms;
+  }
+
+  function formatRssi(rssi) {
+    const n = Number(rssi);
+    if (!Number.isFinite(n)) return "--";
+    return n + " dBm";
+  }
+
+  function rssiQuality(rssi) {
+    const n = Number(rssi);
+    if (!Number.isFinite(n)) return "--";
+    if (n >= -55) return "Sangat baik";
+    if (n >= -67) return "Baik";
+    if (n >= -75) return "Sedang";
+    if (n >= -85) return "Lemah";
+    return "Sangat lemah";
+  }
+
+  function updateSystem(el, widget) {
+    const data = widget.systemData || {};
+    const set = (row, text, cls) => {
+      const line = el.querySelector('.system-row[data-row="' + row + '"]');
+      if (!line) return;
+      const value = line.querySelector("strong");
+      if (value) value.textContent = text;
+      line.classList.remove("is-online", "is-offline");
+      if (cls) line.classList.add(cls);
+    };
+
+    set("uptime", formatUptime(data.uptime));
+    set("rssi", data.rssi === undefined || data.rssi === null ? "--" : formatRssi(data.rssi) + " · " + rssiQuality(data.rssi));
+
+    const availability = String(data.availability || "").toLowerCase();
+    if (availability === "online") set("conn", "ONLINE", "is-online");
+    else if (availability === "offline") set("conn", "OFFLINE", "is-offline");
+    else set("conn", "--");
+
+    const ssid = data.ssid === undefined || data.ssid === null ? "" : String(data.ssid).trim();
+    set("ssid", ssid || "--");
   }
 
   function updateGauge(el, widget) {
@@ -462,16 +555,39 @@ window.Widgets = (function () {
     return false;
   }
 
+  /* Switch mode operasi: nilainya bukan boolean, tapi string mode dari
+     payload status firmware ("MANUAL" / "AUTO"). ON berarti MANUAL,
+     OFF berarti AUTO. */
+  function modeValueOf(widget, value) {
+    const onValue = String(widget.switchOnValue || "MANUAL").toUpperCase();
+    const offValue = String(widget.switchOffValue || "AUTO").toUpperCase();
+    if (value === undefined || value === null) return "";
+    const v = String(value).trim().toUpperCase();
+    if (v === onValue) return onValue;
+    if (v === offValue) return offValue;
+    return v;
+  }
+
   function updateSwitch(el, widget) {
     const btn = el.querySelector(".w-switch");
     const stateEl = el.querySelector(".w-switch-state");
+    const reasonEl = el.querySelector(".w-switch-reason");
     if (!btn) return;
 
+    const isMode = widget.modeSwitch === true;
     const on = widget.switchOn === true;
     btn.classList.toggle("is-on", on);
     btn.setAttribute("aria-checked", on ? "true" : "false");
     const textEl = btn.querySelector(".w-switch-text");
-    if (textEl) textEl.textContent = on ? "ON" : "OFF";
+    if (textEl) {
+      if (isMode) {
+        textEl.textContent = on
+          ? String(widget.switchOnValue || "MANUAL")
+          : String(widget.switchOffValue || "AUTO");
+      } else {
+        textEl.textContent = on ? "ON" : "OFF";
+      }
+    }
 
     const caption = el.querySelector(".w-switch-caption");
     if (caption) caption.textContent = widget.label || "";
@@ -482,9 +598,27 @@ window.Widgets = (function () {
         stateEl.textContent = "—";
         stateEl.className = "w-switch-state off";
       } else {
-        stateEl.textContent = "State: " + (on ? "ON" : "OFF");
+        // Teks polos, tanpa badge berwarna — kontras tidak boleh turun.
+        // Origin "NONE" (belum ada instruksi) tidak jadi suffix — baris
+        // state tetap polos "State: OFF".
+        const origin = widget.origin && widget.origin !== "NONE" ? widget.origin : "";
+        let label;
+        if (isMode) {
+          const mode = modeValueOf(widget, value);
+          label = "State: " + (mode || (on ? "MANUAL" : "AUTO"));
+        } else {
+          label = "State: " + (on ? "ON" : "OFF");
+        }
+        stateEl.textContent = label + (origin ? " · " + origin : "");
         stateEl.className = "w-switch-state " + (on ? "on" : "off");
       }
+    }
+
+    // Baris reason selalu ada (tidak pakai hidden) supaya layout tidak
+    // bergeser. Alasan kosong ditulis "—"; widget tanpa data origin
+    // sama sekali dibiarkan kosong.
+    if (reasonEl) {
+      reasonEl.textContent = widget.reason || (widget.origin ? "—" : "");
     }
   }
 
@@ -511,7 +645,9 @@ window.Widgets = (function () {
     formatValue: formatValue,
     isNumeric: isNumeric,
     isTruthyState: isTruthyState,
+    modeValueOf: modeValueOf,
     zoneColor: zoneColor,
+    severityFor: severityFor,
     updateWater: updateWater,
     getPoint: getPoint,
     arcPath: arcPath,
